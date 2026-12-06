@@ -143,4 +143,4 @@ Cüneyt - [GitHub](https://github.com/yourusername)
 
 ## Canlı demo
 
-GitHub Pages dağıtımı: https://kayacuneyd.github.io/bugun-ne-giyeyim/ — her `main` güncellemesinde test ve build sonrası yenilenir.
+GitHub Pages dağıtımı: https://kayacuneyd.github.io/bugun-ne-giyeyim/ — her `master` güncellemesinde test ve build sonrası yenilenir.
