@@ -1,5 +1,6 @@
 export function getOutfitSuggestion(weather) {
-  const { temp, condition, isRaining, isSnowing, windSpeed } = weather
+  const { temp, isRaining, isSnowing, windSpeed } = weather
+  if (!Number.isFinite(temp)) throw new TypeError('Geçerli sıcaklık gerekli.')
   
   let outfit = {
     emoji: '👔',

@@ -25,27 +25,19 @@ cd bugun-ne-giyeyim
 npm install
 ```
 
-### 3. API Key al
-1. [OpenWeatherMap](https://openweathermap.org/api) sitesine git
-2. Ücretsiz hesap oluştur
-3. API key'ini al
+### 3. Çalıştır ve test et
 
-### 4. Environment variables'ı ayarla
-```bash
-cp .env.example .env
-```
+API anahtarı gerekmez. Şehir araması ve güncel hava durumu için [Open-Meteo](https://open-meteo.com/en/docs) kullanılır.
 
-`.env` dosyasını aç ve kendi API key'ini ekle:
-```
-VITE_OPENWEATHER_API_KEY=buraya_kendi_api_keyini_yaz
-```
-
-### 5. Geliştirme modunda çalıştır
 ```bash
 npm run dev
+npm test
+npm run build
 ```
 
-Tarayıcında `http://localhost:5173` adresini aç.
+Tarayıcıda `http://localhost:5173` adresini aç. Konum izni vermezsen şehir adıyla arama yapabilirsin.
+
+**Veri kaynakları:** Open-Meteo hava durumu ve GeoNames tabanlı Open-Meteo geocoding. Öneriler genel amaçlıdır; güvenlik/sağlık tavsiyesi değildir.
 
 ## 🏗️ Production Build
 
@@ -117,7 +109,7 @@ docker run -p 80:80 bugun-ne-giyeyim
 - **Vue 3** - Composition API
 - **Vite** - Build tool
 - **Axios** - HTTP client
-- **OpenWeatherMap API** - Hava durumu verisi
+- **Open-Meteo API** - Hava durumu verisi
 
 ## 📝 Kıyafet Önerisi Mantığı
 
@@ -148,3 +140,7 @@ Cüneyt - [GitHub](https://github.com/yourusername)
 ---
 
 **Not:** API key'ini public repository'lerde paylaşma!
+
+## Canlı demo
+
+GitHub Pages dağıtımı: https://kayacuneyd.github.io/bugun-ne-giyeyim/ — her `main` güncellemesinde test ve build sonrası yenilenir.

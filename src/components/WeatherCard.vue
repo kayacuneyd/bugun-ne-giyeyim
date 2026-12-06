@@ -41,7 +41,7 @@ const getWeatherEmoji = (condition) => {
       <div class="detail-item">
         <span class="detail-icon">💨</span>
         <span class="detail-label">Rüzgar</span>
-        <span class="detail-value">{{ Math.round(weather.windSpeed) }} km/s</span>
+        <span class="detail-value">{{ Math.round(weather.windSpeed) }} km/sa</span>
       </div>
     </div>
   </div>
