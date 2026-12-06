@@ -66,6 +66,7 @@ onMounted(() => {
         <a href="https://kayacuneyt.com" target="_blank" rel="noreferrer noopener">Cüneyt Kaya</a>
         · Built in Kornwestheim
       </p>
+      <p class="credit">Hava durumu: <a href="https://open-meteo.com/" target="_blank" rel="noreferrer noopener">Open-Meteo</a> · Şehir verisi: GeoNames</p>
     </footer>
   </div>
 </template>
