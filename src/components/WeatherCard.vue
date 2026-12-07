@@ -1,29 +1,27 @@
 <script setup>
+import { MapPin, CloudSun, Droplets, Wind, Sun, Umbrella } from '@lucide/vue'
+
 const props = defineProps({
   weather: Object
 })
 
-const getWeatherEmoji = (condition) => {
-  const conditions = {
-    clear: '☀️',
-    clouds: '☁️',
-    rain: '🌧️',
-    drizzle: '🌦️',
-    thunderstorm: '⛈️',
-    snow: '❄️',
-    mist: '🌫️',
-    fog: '🌫️',
-    haze: '🌫️'
-  }
-  return conditions[condition.toLowerCase()] || '🌤️'
+const weeklyOutfit = day => {
+  const average = ((day.maxTemp ?? 20) + (day.minTemp ?? 15)) / 2
+  if (average < 10) return 'Mont + katman'
+  if (average < 15) return 'İnce ceket'
+  if (average < 20) return 'Hırka veya gömlek'
+  if (average < 25) return 'Hafif günlük kıyafet'
+  return 'İnce üst + şort'
 }
+
+const dayLabel = time => new Intl.DateTimeFormat('tr-TR', { weekday: 'long' }).format(new Date(`${time}T12:00:00`))
 </script>
 
 <template>
   <div class="weather-card">
     <div class="weather-header">
-      <h2 class="city-name">📍 {{ weather.city }}</h2>
-      <div class="weather-emoji">{{ getWeatherEmoji(weather.condition) }}</div>
+      <h2 class="city-name"><MapPin :size="20" /> {{ weather.city }}</h2>
+      <div class="weather-icon"><CloudSun :size="30" /></div>
     </div>
 
     <div class="weather-main">
@@ -34,14 +32,46 @@ const getWeatherEmoji = (condition) => {
 
     <div class="weather-details">
       <div class="detail-item">
-        <span class="detail-icon">💧</span>
+        <span class="detail-icon"><Droplets :size="18" /></span>
         <span class="detail-label">Nem</span>
         <span class="detail-value">{{ weather.humidity }}%</span>
       </div>
       <div class="detail-item">
-        <span class="detail-icon">💨</span>
+        <span class="detail-icon"><Wind :size="18" /></span>
         <span class="detail-label">Rüzgar</span>
         <span class="detail-value">{{ Math.round(weather.windSpeed) }} km/sa</span>
+      </div>
+      <div v-if="weather.uvIndex !== null" class="detail-item">
+        <span class="detail-icon"><Sun :size="18" /></span>
+        <span class="detail-label">UV</span>
+        <span class="detail-value">{{ weather.uvIndex }}</span>
+      </div>
+      <div class="detail-item">
+        <span class="detail-icon"><Umbrella :size="18" /></span>
+        <span class="detail-label">Yağış ihtimali</span>
+        <span class="detail-value">%{{ weather.precipitationProbability ?? 0 }}</span>
+      </div>
+    </div>
+
+    <div v-if="weather.hourly?.length" class="forecast-section">
+      <h3>Saatlik tahmin</h3>
+      <div class="forecast-row">
+        <div v-for="hour in weather.hourly.slice(0, 8)" :key="hour.time" class="forecast-item">
+          <span>{{ hour.time.slice(11, 16) }}</span>
+          <strong>{{ Math.round(hour.temp) }}°</strong>
+          <small>%{{ hour.precipitationProbability }}</small>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="weather.daily?.length" class="forecast-section">
+      <h3>Haftalık kıyafet planı</h3>
+      <div class="daily-row">
+        <div v-for="day in weather.daily" :key="day.time" class="daily-item">
+          <span>{{ dayLabel(day.time) }}</span>
+          <strong>{{ weeklyOutfit(day) }}</strong>
+          <small>{{ day.condition }} · {{ day.precipitationProbability }}% yağış</small>
+        </div>
       </div>
     </div>
   </div>
@@ -50,9 +80,10 @@ const getWeatherEmoji = (condition) => {
 <style scoped>
 .weather-card {
   background: white;
-  border-radius: 20px;
-  padding: 2rem;
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+  border: 1px solid #e1e6e3;
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 10px 30px rgba(31, 42, 36, 0.04);
 }
 
 .weather-header {
@@ -63,13 +94,22 @@ const getWeatherEmoji = (condition) => {
 }
 
 .city-name {
-  font-size: 1.5rem;
-  color: #333;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 1.2rem;
+  color: #26352e;
   font-weight: 600;
 }
 
-.weather-emoji {
-  font-size: 3rem;
+.weather-icon {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #edf3f0;
+  color: #33745b;
 }
 
 .weather-main {
@@ -78,9 +118,10 @@ const getWeatherEmoji = (condition) => {
 }
 
 .temperature {
-  font-size: 4rem;
+  font-family: 'Roboto Slab', Georgia, 'Times New Roman', serif;
+  font-size: clamp(3.4rem, 8vw, 5.2rem);
   font-weight: 700;
-  color: #667eea;
+  color: #26352e;
   margin-bottom: 0.5rem;
 }
 
@@ -100,6 +141,44 @@ const getWeatherEmoji = (condition) => {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 1rem;
+}
+
+.forecast-section {
+  margin-top: 1.5rem;
+}
+
+.forecast-section h3 {
+  margin-bottom: 0.75rem;
+  color: #333;
+  font-size: 1rem;
+}
+
+.forecast-row,
+.daily-row {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.forecast-row {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.forecast-item,
+.daily-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.75rem 0.4rem;
+  background: #f8f9fa;
+  border-radius: 10px;
+  color: #555;
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.daily-row {
+  grid-template-columns: repeat(2, 1fr);
 }
 
 .detail-item {
@@ -139,6 +218,11 @@ const getWeatherEmoji = (condition) => {
   
   .city-name {
     font-size: 1.2rem;
+  }
+
+  .forecast-row,
+  .daily-row {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 </style>

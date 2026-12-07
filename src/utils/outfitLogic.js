@@ -1,6 +1,7 @@
 export function getOutfitSuggestion(weather) {
-  const { temp, isRaining, isSnowing, windSpeed } = weather
+  const { temp, feelsLike, isRaining, isSnowing, windSpeed, uvIndex, precipitationProbability, wardrobe = [], weeklyForecast = [] } = weather
   if (!Number.isFinite(temp)) throw new TypeError('Geçerli sıcaklık gerekli.')
+  const effectiveTemp = Number.isFinite(feelsLike) ? feelsLike : temp
   
   let outfit = {
     emoji: '👔',
@@ -11,7 +12,7 @@ export function getOutfitSuggestion(weather) {
   }
 
   // Temperature based outfit
-  if (temp < 0) {
+  if (effectiveTemp < 0) {
     outfit.emoji = '🧥'
     outfit.category = 'Çok Soğuk - Katmanlı Giyinin!'
     outfit.items = [
@@ -22,7 +23,7 @@ export function getOutfitSuggestion(weather) {
       { emoji: '👢', text: 'Kışlık bot' }
     ]
     outfit.tip = 'Katmanlı giyinin, içerde sıcak olabilir!'
-  } else if (temp >= 0 && temp < 10) {
+  } else if (effectiveTemp >= 0 && effectiveTemp < 10) {
     outfit.emoji = '🧥'
     outfit.category = 'Soğuk - Mont Şart!'
     outfit.items = [
@@ -32,7 +33,7 @@ export function getOutfitSuggestion(weather) {
       { emoji: '👟', text: 'Kapalı ayakkabı' }
     ]
     outfit.tip = 'Üşümeyi sevmiyorsan yanında hafif bir kazak bulundur.'
-  } else if (temp >= 10 && temp < 15) {
+  } else if (effectiveTemp >= 10 && effectiveTemp < 15) {
     outfit.emoji = '🧥'
     outfit.category = 'Serin - Hafif Ceket'
     outfit.items = [
@@ -42,7 +43,7 @@ export function getOutfitSuggestion(weather) {
       { emoji: '👟', text: 'Spor ayakkabı' }
     ]
     outfit.tip = 'Akşam serinleyebilir, yanında hafif bir şey bulundur.'
-  } else if (temp >= 15 && temp < 20) {
+  } else if (effectiveTemp >= 15 && effectiveTemp < 20) {
     outfit.emoji = '👕'
     outfit.category = 'İlıman - Rahat Giyim'
     outfit.items = [
@@ -51,7 +52,7 @@ export function getOutfitSuggestion(weather) {
       { emoji: '👟', text: 'Rahat ayakkabı' }
     ]
     outfit.tip = 'İdeal hava! İstersen ince bir şey al yanına.'
-  } else if (temp >= 20 && temp < 25) {
+  } else if (effectiveTemp >= 20 && effectiveTemp < 25) {
     outfit.emoji = '👕'
     outfit.category = 'Güzel - Hafif Kıyafetler'
     outfit.items = [
@@ -60,7 +61,7 @@ export function getOutfitSuggestion(weather) {
       { emoji: '👟', text: 'Spor ayakkabı veya ayakkabı' }
     ]
     outfit.tip = 'Mükemmel hava! Rahat ne varsa giy.'
-  } else if (temp >= 25 && temp < 30) {
+  } else if (effectiveTemp >= 25 && effectiveTemp < 30) {
     outfit.emoji = '🩳'
     outfit.category = 'Sıcak - Hafif Giyin'
     outfit.items = [
@@ -101,6 +102,60 @@ export function getOutfitSuggestion(weather) {
       outfit.items.push({ emoji: '🧥', text: 'Rüzgarlık' })
     }
   }
+
+  if (uvIndex >= 6) {
+    outfit.warnings.push('☀️ UV seviyesi yüksek! Güneş kremi ve güneş gözlüğü kullan.')
+    if (!outfit.items.find(item => item.text.includes('Güneş'))) {
+      outfit.items.push({ emoji: '🕶️', text: 'Güneş kremi ve güneş gözlüğü' })
+    }
+  }
+
+  if ((precipitationProbability ?? 0) >= 60) {
+    outfit.warnings.push('🌧️ Yağış olasılığı yüksek! Yanına şemsiye almayı düşün.')
+  }
+
+  const wardrobeLabels = {
+    mont: 'Mont',
+    kazak: 'Kazak',
+    hirka: 'Hırka',
+    ceket: 'İnce ceket',
+    tisort: 'Tişört',
+    gomlek: 'Gömlek',
+    pantolon: 'Pantolon',
+    sort: 'Şort',
+    ayakkabi: 'Kapalı ayakkabı',
+    bot: 'Su geçirmez bot',
+    semsiye: 'Şemsiye',
+    yagmurluk: 'Yağmurluk',
+    sapka: 'Şapka'
+  }
+  const owned = new Set(wardrobe)
+  outfit.wardrobeAlternatives = []
+  if (effectiveTemp < 10) {
+    if (owned.has('kazak')) outfit.wardrobeAlternatives.push('Gardrobundan kazak ve pantolonla katman oluşturabilirsin.')
+    if (owned.has('mont')) outfit.wardrobeAlternatives.push('Montunu dış katman olarak kullanabilirsin.')
+  } else if (effectiveTemp < 20) {
+    if (owned.has('kazak')) outfit.wardrobeAlternatives.push('Kazak, bu serin havada rahat bir iç katman olabilir.')
+    if (owned.has('hirka')) outfit.wardrobeAlternatives.push('Hırkanı ince ceket yerine kullanabilirsin.')
+    if (owned.has('ceket')) outfit.wardrobeAlternatives.push('İnce ceketinle iç katmanı düzenleyebilirsin.')
+  } else {
+    if (owned.has('tisort')) outfit.wardrobeAlternatives.push('Gardrobundaki tişörtü hafif bir alt parçayla rahatça kullanabilirsin.')
+    if (owned.has('gomlek')) outfit.wardrobeAlternatives.push('Gömleği hafif kumaş pantolonla tercih edebilirsin.')
+  }
+  if (isRaining && owned.has('semsiye')) outfit.wardrobeAlternatives.push('Şemsiye gardrobunda mevcut.')
+  if (isRaining && owned.has('yagmurluk')) outfit.wardrobeAlternatives.push('Yağmurluğunu dış katman olarak kullanabilirsin.')
+  if (isSnowing && owned.has('bot')) outfit.wardrobeAlternatives.push('Su geçirmez botun bu hava için uygun.')
+
+  outfit.weeklyOutfits = weeklyForecast.map(day => {
+    const dayTemp = Number.isFinite(day.minTemp) && Number.isFinite(day.maxTemp)
+      ? (day.minTemp + day.maxTemp) / 2
+      : temp
+    if (dayTemp < 10) return { label: 'Kalın mont ve katman', detail: 'Mont, kazak ve kapalı ayakkabı' }
+    if (dayTemp < 15) return { label: 'Hafif ceketli hazırlık', detail: 'İnce ceket, uzun kollu üst' }
+    if (dayTemp < 20) return { label: 'Hırka veya gömlek', detail: 'Katmanlanabilir hafif üst' }
+    if (dayTemp < 25) return { label: 'Hafif günlük kıyafet', detail: 'Tişört ve rahat pantolon' }
+    return { label: 'Serin ve hafif seçim', detail: 'İnce üst ve şort' }
+  })
 
   return outfit
 }

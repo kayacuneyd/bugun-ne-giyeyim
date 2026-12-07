@@ -1,5 +1,11 @@
 const GEOCODING_URL = 'https://geocoding-api.open-meteo.com/v1/search'
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast'
+const weatherCache = new Map()
+const CACHE_TTL_MS = 10 * 60 * 1000
+
+export function clearWeatherCache() {
+  weatherCache.clear()
+}
 
 export function weatherCondition(code) {
   if ([0, 1].includes(code)) return { condition: 'Clear', description: 'Açık' }
@@ -44,23 +50,51 @@ export async function fetchWeatherData(location, fetchImpl = fetch) {
     }
     city = 'Konumum'
   }
+  const cacheKey = `${latitude}:${longitude}`
+  const cached = weatherCache.get(cacheKey)
+  if (cached && cached.expiresAt > Date.now()) {
+    return { ...cached.value, city }
+  }
   const url = new URL(FORECAST_URL)
   url.searchParams.set('latitude', String(latitude))
   url.searchParams.set('longitude', String(longitude))
-  url.searchParams.set('current', 'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,rain,snowfall')
+  url.searchParams.set('current', 'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,rain,snowfall,uv_index')
+  url.searchParams.set('hourly', 'temperature_2m,precipitation_probability,weather_code')
+  url.searchParams.set('daily', 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max')
+  url.searchParams.set('forecast_days', '7')
   url.searchParams.set('timezone', 'auto')
   const forecast = await getJson(url, fetchImpl)
   const current = forecast.current
   if (!current || !Number.isFinite(current.temperature_2m)) throw new Error('Hava durumu verisi eksik.')
   const mapped = weatherCondition(current.weather_code)
-  return {
+  const hourly = forecast.hourly?.time?.map((time, index) => ({
+    time,
+    temp: forecast.hourly.temperature_2m?.[index],
+    precipitationProbability: forecast.hourly.precipitation_probability?.[index] ?? 0,
+    condition: weatherCondition(forecast.hourly.weather_code?.[index]).description
+  })) ?? []
+  const daily = forecast.daily?.time?.map((time, index) => ({
+    time,
+    maxTemp: forecast.daily.temperature_2m_max?.[index],
+    minTemp: forecast.daily.temperature_2m_min?.[index],
+    precipitationProbability: forecast.daily.precipitation_probability_max?.[index] ?? 0,
+    uvIndex: forecast.daily.uv_index_max?.[index] ?? null,
+    condition: weatherCondition(forecast.daily.weather_code?.[index]).description
+  })) ?? []
+  const result = {
     city,
     temp: current.temperature_2m,
     feelsLike: current.apparent_temperature,
     humidity: current.relative_humidity_2m,
     windSpeed: current.wind_speed_10m,
+    uvIndex: current.uv_index ?? null,
+    precipitationProbability: hourly[0]?.precipitationProbability ?? 0,
+    hourly,
+    daily,
     ...mapped,
     isRaining: (current.rain ?? 0) > 0 || ['Rain', 'Drizzle', 'Thunderstorm'].includes(mapped.condition),
     isSnowing: (current.snowfall ?? 0) > 0 || mapped.condition === 'Snow'
   }
+  weatherCache.set(cacheKey, { expiresAt: Date.now() + CACHE_TTL_MS, value: result })
+  return result
 }

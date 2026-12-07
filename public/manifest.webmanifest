@@ -1,0 +1,19 @@
+{
+  "name": "Bugün Ne Giyeyim?",
+  "short_name": "Ne Giyeyim?",
+  "description": "Hava durumuna göre günlük kıyafet önerisi.",
+  "start_url": "/bugun-ne-giyeyim/",
+  "scope": "/bugun-ne-giyeyim/",
+  "display": "standalone",
+  "background_color": "#667eea",
+  "theme_color": "#667eea",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "/bugun-ne-giyeyim/vite.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

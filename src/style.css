@@ -1,3 +1,8 @@
+@import url('https://fonts.googleapis.com/css2?family=Aleo:wght@400;500;600;700&family=Gelasio:wght@400;500;600;700&family=Roboto+Slab:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+@import "preline/variants.css";
+@import "preline/theme.css";
+
 * {
   margin: 0;
   padding: 0;
@@ -5,9 +10,10 @@
 }
 
 body {
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  font-family: 'Gelasio', Georgia, 'Times New Roman', serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  background: #f5f7f8;
 }
 
 #app {

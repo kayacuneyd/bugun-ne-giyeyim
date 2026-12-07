@@ -11,6 +11,10 @@ Hava durumuna göre kıyafet önerisi veren eğlenceli bir Vue.js uygulaması.
 - 💨 Rüzgar, yağmur, kar uyarıları
 - 📱 Responsive tasarım
 - 🎨 Modern ve renkli UI
+- 🕒 Saatlik ve 7 günlük tahmin
+- ☀️ UV ve yağış olasılığı uyarıları
+- 📦 PWA çevrimdışı kabuğu
+- 🧩 `<outfit-widget>` gömülebilir özel HTML elementi
 
 ## 📦 Kurulum
 
@@ -38,6 +42,16 @@ npm run build
 Tarayıcıda `http://localhost:5173` adresini aç. Konum izni vermezsen şehir adıyla arama yapabilirsin.
 
 **Veri kaynakları:** Open-Meteo hava durumu ve GeoNames tabanlı Open-Meteo geocoding. Öneriler genel amaçlıdır; güvenlik/sağlık tavsiyesi değildir.
+
+## Widget olarak kullanma
+
+Build çıktısındaki `widget.html` gömülü kullanım demosunu gösterir. Kendi sayfanızda Vite build sonucundaki widget scriptini ve özel elementi kullanabilirsiniz:
+
+```html
+<outfit-widget city="Istanbul"></outfit-widget>
+```
+
+`city` özelliği isteğe bağlıdır. Belirtilirse widget bu şehir için başlatılır; belirtilmezse tarayıcıdan konum talep eder.
 
 ## 🏗️ Production Build
 

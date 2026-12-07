@@ -1,38 +1,65 @@
 <script setup>
 import { computed } from 'vue'
+import { Shirt, Check, AlertTriangle, Lightbulb } from '@lucide/vue'
 import { getOutfitSuggestion } from '../utils/outfitLogic'
+import { matchWardrobe, buildWardrobeWarning } from '../utils/wardrobe'
 
 const props = defineProps({
-  weather: Object
+  weather: Object,
+  wardrobe: {
+    type: Array,
+    default: () => []
+  }
 })
 
-const outfit = computed(() => getOutfitSuggestion(props.weather))
+const outfit = computed(() => getOutfitSuggestion({
+  ...props.weather,
+  wardrobe: props.wardrobe,
+  weeklyForecast: props.weather.daily
+}))
+const wardrobeMatch = computed(() => matchWardrobe({ ...props.weather, wardrobe: props.wardrobe }))
 </script>
 
 <template>
   <div class="outfit-card">
-    <h2 class="outfit-title">👔 Kıyafet Önerisi</h2>
+    <header class="outfit-header">
+      <span class="header-icon"><Shirt :size="18" /></span>
+      <div>
+        <p class="kicker">Bugün için öneri</p>
+        <h2 class="outfit-title">Kıyafet önerisi</h2>
+      </div>
+    </header>
     
     <div class="outfit-main">
-      <div class="outfit-emoji">{{ outfit.emoji }}</div>
       <h3 class="outfit-category">{{ outfit.category }}</h3>
     </div>
 
     <div class="outfit-items">
       <div v-for="(item, index) in outfit.items" :key="index" class="outfit-item">
-        <span class="item-emoji">{{ item.emoji }}</span>
+        <span class="item-check"><Check :size="14" /></span>
         <span class="item-text">{{ item.text }}</span>
       </div>
     </div>
 
     <div v-if="outfit.warnings.length > 0" class="outfit-warnings">
       <div v-for="(warning, index) in outfit.warnings" :key="index" class="warning-item">
-        {{ warning }}
+        <AlertTriangle :size="15" />
+        <span>{{ warning }}</span>
       </div>
     </div>
 
+    <div v-if="props.wardrobe.length" class="wardrobe-match">
+      <p><strong>{{ wardrobeMatch.matched.length }}</strong> gardrop parçası eşleşti.</p>
+      <span>{{ buildWardrobeWarning(wardrobeMatch) }}</span>
+    </div>
+
+    <div v-if="outfit.wardrobeAlternatives?.length" class="wardrobe-alternatives">
+      <p>Gardrobundan kullanabileceğin alternatifler</p>
+      <span v-for="alternative in outfit.wardrobeAlternatives" :key="alternative">{{ alternative }}</span>
+    </div>
+
     <div class="outfit-tip">
-      <span class="tip-icon">💡</span>
+      <Lightbulb :size="17" />
       <span class="tip-text">{{ outfit.tip }}</span>
     </div>
   </div>
@@ -40,33 +67,53 @@ const outfit = computed(() => getOutfitSuggestion(props.weather))
 
 <style scoped>
 .outfit-card {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: 1px solid #e1e6e3;
+  border-radius: 16px;
+  background: #26352e;
   color: white;
-  border-radius: 20px;
-  padding: 2rem;
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+  padding: 20px;
+  box-shadow: 0 12px 28px rgba(38, 53, 46, 0.08);
+}
+
+.outfit-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.header-icon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.kicker {
+  color: #b9c8c0;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 2px;
 }
 
 .outfit-title {
-  font-size: 1.5rem;
-  margin-bottom: 1.5rem;
-  text-align: center;
+  font-size: 1.08rem;
 }
 
 .outfit-main {
-  text-align: center;
-  margin-bottom: 2rem;
-}
-
-.outfit-emoji {
-  font-size: 5rem;
-  margin-bottom: 1rem;
+  padding: 14px 0;
+  border-top: 1px solid rgba(255,255,255,0.1);
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  margin-bottom: 12px;
 }
 
 .outfit-category {
-  font-size: 1.8rem;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.55rem;
   font-weight: 600;
-  margin-bottom: 0.5rem;
 }
 
 .outfit-items {
@@ -79,19 +126,26 @@ const outfit = computed(() => getOutfitSuggestion(props.weather))
 .outfit-item {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  padding: 1rem;
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 12px;
-  backdrop-filter: blur(10px);
+  gap: 9px;
+  padding: 9px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
 }
 
-.item-emoji {
-  font-size: 2rem;
+.item-check {
+  width: 23px;
+  height: 23px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #edf3f0;
+  color: #33745b;
 }
 
 .item-text {
-  font-size: 1.1rem;
+  font-size: 0.9rem;
   flex: 1;
 }
 
@@ -100,22 +154,54 @@ const outfit = computed(() => getOutfitSuggestion(props.weather))
 }
 
 .warning-item {
-  padding: 0.75rem 1rem;
-  background: rgba(255, 107, 107, 0.3);
-  border-radius: 8px;
-  margin-bottom: 0.5rem;
-  font-weight: 500;
-  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  background: rgba(255, 210, 145, 0.12);
+  border: 1px solid rgba(255, 210, 145, 0.18);
+  border-radius: 9px;
+  margin-bottom: 6px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.wardrobe-match {
+  margin-bottom: 12px;
+  padding: 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #dfe7e2;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.wardrobe-alternatives {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 12px;
+  padding: 10px;
+  border: 1px solid rgba(185, 200, 192, 0.22);
+  border-radius: 9px;
+  color: #dfe7e2;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.wardrobe-alternatives p {
+  color: white;
+  font-family: 'Aleo', Georgia, serif;
+  font-weight: 600;
 }
 
 .outfit-tip {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 1rem;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 12px;
-  backdrop-filter: blur(10px);
+  gap: 8px;
+  padding: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 9px;
 }
 
 .tip-icon {
