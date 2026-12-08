@@ -1,12 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { getOutfitSuggestion } from '../src/utils/outfitLogic.js'
-import { clearWeatherCache, fetchWeatherData, getWeatherAtTime, weatherCondition } from '../src/services/weather.js'
+import { clearWeatherCache, fetchWeatherData, getWeatherAtTime, getWeatherForHour, weatherCondition } from '../src/services/weather.js'
 import { matchWardrobe, buildWardrobeWarning } from '../src/utils/wardrobe.js'
 import { getRoadWarning } from '../src/utils/travelSafety.js'
 import { getTurkeyDestinationSuggestion } from '../src/utils/travelDestinations.js'
 import { addRecentCity, removeRecentCity, clearRecentCities } from '../src/utils/recentCities.js'
 import { createNotificationPreference } from '../src/utils/notificationPreference.js'
+import { createOutfitFeedback, OUTFIT_FEEDBACK_KEY, persistOutfitFeedback } from '../src/utils/outfitFeedback.js'
 import { resolveOutfit } from '../src/utils/outfitResolver.js'
 import { ref } from 'vue'
 import { useOutfitResolver } from '../src/composables/useOutfitResolver.js'
@@ -96,14 +97,37 @@ test('planned time uses the closest hourly weather snapshot', () => {
     feelsLike: 21,
     precipitationProbability: 10,
     hourly: [
-      { time: '2026-12-07T17:00', temp: 18, precipitationProbability: 30, condition: 'Açık' },
-      { time: '2026-12-07T19:00', temp: 14, precipitationProbability: 70, condition: 'Yağmurlu' }
+      { time: '2026-12-07T17:00', temp: 18, feelsLike: 16, humidity: 68, windSpeed: 12, uvIndex: 3, precipitationProbability: 30, condition: 'Açık' },
+      { time: '2026-12-07T19:00', temp: 14, feelsLike: 11, humidity: 82, windSpeed: 19, uvIndex: 1, precipitationProbability: 70, condition: 'Yağmurlu' }
     ]
   }
   const planned = getWeatherAtTime(weather, { mode: 'evening', dateTime: null })
   assert.equal(planned.temp, 14)
+  assert.equal(planned.feelsLike, 11)
+  assert.equal(planned.humidity, 82)
+  assert.equal(planned.windSpeed, 19)
+  assert.equal(planned.uvIndex, 1)
   assert.equal(planned.precipitationProbability, 70)
   assert.equal(planned.isRaining, true)
+})
+
+test('selected hour produces one consistent weather snapshot', () => {
+  const weather = {
+    temp: 20,
+    feelsLike: 21,
+    description: 'Açık',
+    hourly: [
+      { time: '2026-12-08T17:00', temp: 12, feelsLike: 9, humidity: 80, windSpeed: 24, uvIndex: 2, precipitationProbability: 75, condition: 'Yağmurlu' },
+      { time: '2026-12-08T18:00', temp: 15, feelsLike: 14, humidity: 60, windSpeed: 8, uvIndex: 1, precipitationProbability: 10, condition: 'Açık' }
+    ]
+  }
+  const selected = getWeatherForHour(weather, '2026-12-08T17:00')
+  assert.equal(selected.temp, 12)
+  assert.equal(selected.feelsLike, 9)
+  assert.equal(selected.windSpeed, 24)
+  assert.equal(selected.precipitationProbability, 75)
+  assert.equal(selected.isRaining, true)
+  assert.equal(selected.plannedTime, '2026-12-08T17:00')
 })
 
 test('outfit resolver changes full-body layers consistently', () => {
@@ -197,11 +221,44 @@ test('notification preference stores explicit consent and unsubscribe state', ()
   assert.throws(() => createNotificationPreference({ email: 'invalid', consent: true }), TypeError)
 })
 
+test('outfit feedback is validated and persisted locally', () => {
+  const values = new Map()
+  const storage = {
+    getItem: key => values.get(key) || null,
+    setItem: (key, value) => values.set(key, value)
+  }
+  const feedback = createOutfitFeedback({
+    rating: 'not-helpful',
+    reason: 'not_in_wardrobe',
+    city: 'Ankara',
+    temp: 8,
+    activity: 'daily',
+    planningTime: 'evening'
+  })
+
+  persistOutfitFeedback(storage, feedback)
+
+  assert.deepEqual(JSON.parse(values.get(OUTFIT_FEEDBACK_KEY)), [feedback])
+  assert.throws(() => createOutfitFeedback({
+    rating: 'unknown',
+    city: 'Ankara',
+    temp: 8,
+    activity: 'daily',
+    planningTime: 'evening'
+  }), TypeError)
+})
+
 test('wardrobe creates outfit alternatives from owned clothes', () => {
   const outfit = getOutfitSuggestion({ temp: 14, feelsLike: 12, isRaining: true, isSnowing: false, windSpeed: 10, wardrobe: ['kazak', 'pantolon', 'ayakkabi', 'semsiye'] })
   assert.equal(outfit.category, 'Serin - Hafif Ceket')
   assert.ok(outfit.wardrobeAlternatives.some(item => item.includes('Kazak')))
   assert.ok(outfit.wardrobeAlternatives.some(item => item.includes('Şemsiye')))
+})
+
+test('wardrobe alternatives do not assume unowned clothing', () => {
+  const outfit = getOutfitSuggestion({ temp: 4, feelsLike: 2, wardrobe: ['kazak'] })
+  assert.ok(outfit.wardrobeAlternatives.some(item => item.includes('Kazağını montunun altına')))
+  assert.ok(!outfit.wardrobeAlternatives.some(item => item.includes('pantolonla')))
 })
 
 test('weekly forecast is converted to practical outfit summary', () => {

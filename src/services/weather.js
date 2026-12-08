@@ -7,40 +7,83 @@ export function clearWeatherCache() {
   weatherCache.clear()
 }
 
-export function getWeatherAtTime(weather, plan) {
-  if (!plan || plan.mode === 'now') return weather
-  let target
-  if (plan.mode === 'custom' && plan.dateTime) {
-    target = new Date(plan.dateTime)
-  } else {
-    const now = new Date()
-    if (plan.mode === 'afternoon') target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 15, 0)
-    if (plan.mode === 'evening') target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 18, 30)
-    if (plan.mode === 'tomorrow-morning') target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9, 0)
-  }
-  if (!target || Number.isNaN(target.getTime()) || !weather?.hourly?.length) return weather
+function formatCityTime(date, timezone) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone || undefined,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(date)
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]))
+  return `${values.year}-${values.month}-${values.day}T${values.hour}:${values.minute}`
+}
 
-  const targetTime = target.getTime()
-  const snapshot = weather.hourly.reduce((closest, hour) => {
-    const hourTime = new Date(hour.time).getTime()
-    if (!Number.isFinite(hourTime)) return closest
-    if (!closest) return { hour, distance: Math.abs(hourTime - targetTime) }
-    const distance = Math.abs(hourTime - targetTime)
-    return distance < closest.distance ? { hour, distance } : closest
-  }, null)?.hour
+function wallTimeValue(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value || '')
+  if (!match) return NaN
+  const [, year, month, day, hour, minute] = match.map(Number)
+  return Date.UTC(year, month - 1, day, hour, minute)
+}
 
+function addCalendarDays(value, days, hour, minute) {
+  const date = value.slice(0, 10).split('-').map(Number)
+  const shifted = new Date(Date.UTC(date[0], date[1] - 1, date[2] + days))
+  const year = shifted.getUTCFullYear()
+  const month = String(shifted.getUTCMonth() + 1).padStart(2, '0')
+  const day = String(shifted.getUTCDate()).padStart(2, '0')
+  return `${year}-${month}-${day}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+}
+
+function targetTimeForPlan(weather, plan) {
+  if (plan.mode === 'custom') return plan.dateTime
+  const cityNow = formatCityTime(new Date(), weather?.timezone)
+  if (plan.mode === 'now') return cityNow
+  if (plan.mode === 'afternoon') return `${cityNow.slice(0, 10)}T15:00`
+  if (plan.mode === 'evening') return `${cityNow.slice(0, 10)}T18:30`
+  if (plan.mode === 'tomorrow-morning') return addCalendarDays(cityNow, 1, 9, 0)
+  return null
+}
+
+export function getWeatherForHour(weather, hourTime) {
+  if (!weather?.hourly?.length || !hourTime) return weather
+  const snapshot = typeof hourTime === 'string'
+    ? weather.hourly.find(hour => hour.time === hourTime)
+    : hourTime
   if (!snapshot) return weather
+
   const condition = snapshot.condition || weather.description
   return {
     ...weather,
     temp: Number.isFinite(snapshot.temp) ? snapshot.temp : weather.temp,
-    feelsLike: Number.isFinite(snapshot.temp) ? snapshot.temp : weather.feelsLike,
+    feelsLike: Number.isFinite(snapshot.feelsLike) ? snapshot.feelsLike : weather.feelsLike,
+    humidity: snapshot.humidity ?? weather.humidity,
+    windSpeed: snapshot.windSpeed ?? weather.windSpeed,
+    uvIndex: snapshot.uvIndex ?? weather.uvIndex,
     precipitationProbability: snapshot.precipitationProbability ?? weather.precipitationProbability,
     isRaining: /yağmur|çiseleme|fırtına/i.test(condition),
     isSnowing: /kar/i.test(condition),
     description: condition,
     plannedTime: snapshot.time
   }
+}
+
+export function getWeatherAtTime(weather, plan) {
+  if (!weather?.hourly?.length || !plan) return weather
+  const target = targetTimeForPlan(weather, plan)
+  const targetValue = wallTimeValue(target)
+  if (!Number.isFinite(targetValue)) return weather
+  const snapshot = weather.hourly.reduce((closest, hour) => {
+    const hourTime = wallTimeValue(hour.time)
+    if (!Number.isFinite(hourTime)) return closest
+    if (!closest) return { hour, distance: Math.abs(hourTime - targetValue) }
+    const distance = Math.abs(hourTime - targetValue)
+    return distance < closest.distance ? { hour, distance } : closest
+  }, null)?.hour
+
+  return snapshot ? getWeatherForHour(weather, snapshot) : weather
 }
 
 export function weatherCondition(code) {
@@ -123,6 +166,8 @@ export async function fetchWeatherData(location, fetchImpl = fetch) {
   })) ?? []
   const result = {
     city,
+    timezone: forecast.timezone ?? null,
+    timezoneAbbreviation: forecast.timezone_abbreviation ?? null,
     temp: current.temperature_2m,
     feelsLike: current.apparent_temperature,
     humidity: current.relative_humidity_2m,

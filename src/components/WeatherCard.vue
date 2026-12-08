@@ -1,25 +1,45 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { MapPin, Droplets, Wind, Sun, Umbrella, UserRound } from '@lucide/vue'
+import { MapPin } from '@lucide/vue'
 import CharacterStage from './CharacterStage.vue'
 import { resolveOutfit } from '../utils/outfitResolver'
 
 const props = defineProps({
   weather: Object,
-  profile: {
-    type: Object,
-    default: null
+  characterGender: {
+    type: String,
+    default: 'female'
+  },
+  activity: {
+    type: String,
+    default: 'daily'
   },
   activeHour: {
     type: Object,
     default: null
   }
 })
-const emit = defineEmits(['active-hour', 'open-profile'])
-const activeIndex = ref(0)
-const activity = ref('daily')
-const hours = computed(() => (props.weather?.hourly?.length ? props.weather.hourly.slice(0, 12) : []))
-const activeHour = computed(() => hours.value[activeIndex.value] || {
+const emit = defineEmits(['active-hour', 'activity'])
+const activity = ref(props.activity)
+const allHours = computed(() => props.weather?.hourly || [])
+const selectedTime = computed(() => props.activeHour?.time || props.weather?.plannedTime)
+const hours = computed(() => {
+  if (!allHours.value.length) return []
+  const anchorIndex = selectedTime.value
+    ? allHours.value.findIndex(hour => hour.time === selectedTime.value)
+    : allHours.value.reduce((closest, hour, index) => {
+      const distance = Math.abs(new Date(hour.time).getTime() - Date.now())
+      return distance < closest.distance ? { index, distance } : closest
+    }, { index: 0, distance: Infinity }).index
+  const anchor = anchorIndex >= 0 ? anchorIndex : 0
+  const start = Math.max(0, Math.min(anchor - 5, allHours.value.length - 12))
+  return allHours.value.slice(start, start + 12)
+})
+const activeIndex = computed(() => {
+  const index = hours.value.findIndex(hour => hour.time === selectedTime.value)
+  return index >= 0 ? index : 0
+})
+const activeHour = computed(() => props.activeHour || hours.value[activeIndex.value] || {
   time: 'Şimdi',
   temp: props.weather?.temp,
   feelsLike: props.weather?.feelsLike,
@@ -51,7 +71,11 @@ const weatherIcon = computed(() => {
 })
 
 const dayPlan = computed(() => {
-  const findHour = hour => (props.weather?.hourly || []).find(item => item.time?.slice(11, 13) === String(hour).padStart(2, '0'))
+  const selectedDay = activeHour.value.time?.slice(0, 10)
+  const findHour = hour => allHours.value.find(item =>
+    item.time?.slice(0, 10) === selectedDay &&
+    item.time?.slice(11, 13) === String(hour).padStart(2, '0')
+  )
   return [
     { label: 'Sabah', hour: findHour(9) },
     { label: 'Öğle', hour: findHour(13) },
@@ -59,11 +83,9 @@ const dayPlan = computed(() => {
   ].filter(item => item.hour)
 })
 
-watch(activeHour, value => emit('active-hour', value), { immediate: true })
-watch(() => props.activeHour?.time, time => {
-  if (!time) return
-  const index = hours.value.findIndex(hour => hour.time === time)
-  if (index >= 0) activeIndex.value = index
+watch(activity, value => emit('activity', value))
+watch(() => props.activity, value => {
+  activity.value = value || 'daily'
 })
 </script>
 
@@ -74,10 +96,7 @@ watch(() => props.activeHour?.time, time => {
         <p class="kicker">Saatlik kıyafet planı</p>
         <h2><MapPin :size="18" /> {{ weather.city }}</h2>
       </div>
-      <button type="button" class="profile-chip" @click="$emit('open-profile')">
-        <UserRound :size="15" />
-        {{ profile?.name || 'Kişiselleştir' }}
-      </button>
+      <span class="selected-plan-chip">{{ hourLabel(activeHour.time) }} · {{ Math.round(activeHour.temp) }}°</span>
     </header>
 
     <div class="activity-switch" aria-label="Aktivite seçimi">
@@ -105,7 +124,8 @@ watch(() => props.activeHour?.time, time => {
             type="button"
             :class="{ active: activeIndex === index }"
             :aria-label="`${hourLabel(hour.time)} saatinde ${hour.temp} derece`"
-            @click="activeIndex = index"
+            :aria-pressed="activeHour.time === hour.time"
+            @click="emit('active-hour', hour)"
           >
             <small>{{ hourLabel(hour.time) }}</small>
             <strong>{{ Math.round(hour.temp) }}°</strong>
@@ -113,11 +133,11 @@ watch(() => props.activeHour?.time, time => {
           </button>
         </div>
 
-        <div class="avatar-stage" :class="profile?.gender || 'female'">
+        <div class="avatar-stage" :class="characterGender">
           <div class="weather-halo">{{ weatherIcon }}</div>
           <CharacterStage
             :weather="activeHour"
-            :options="{ gender: profile?.gender || 'male', beachMode: activity === 'beach' }"
+            :options="{ gender: characterGender, beachMode: activity === 'beach' }"
           />
         </div>
       </div>
@@ -155,7 +175,7 @@ watch(() => props.activeHour?.time, time => {
 .card-header { display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px; }
 .kicker { color:#33745b;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px; }
 .card-header h2 { display:flex;align-items:center;gap:7px;font-size:1.12rem;color:#26352e; }
-.profile-chip { min-height:38px;border:1px solid #dfe5e2;border-radius:999px;background:#f8faf9;color:#68766f;display:flex;align-items:center;gap:7px;padding:0 11px;cursor:pointer;font-size:.78rem; }
+.selected-plan-chip { min-height:32px;display:inline-flex;align-items:center;border:1px solid #dfe5e2;border-radius:999px;background:#f8faf9;color:#68766f;padding:0 10px;font-size:.72rem;font-variant-numeric:tabular-nums;white-space:nowrap; }
 .activity-switch { display:inline-flex;align-items:center;gap:7px;margin-bottom:8px;padding:3px 7px 3px 10px;border:1px solid #dde4e0;border-radius:999px;background:#f8faf9; }
 .activity-switch label { color:#68766f;font-size:.72rem; }
 .activity-switch select { height:32px;border:0;background:transparent;color:#26352e;font-size:.72rem;font-weight:700;outline:none;cursor:pointer; }

@@ -35,10 +35,10 @@ watch(selected, value => emit('update:modelValue', value), { deep: true })
       <span class="icon"><Shirt :size="18" /></span>
       <div>
         <p class="kicker">Kişiselleştir</p>
-        <h2>Gardrobundakiler</h2>
+        <h2>Gardırobundakiler</h2>
       </div>
     </header>
-    <p class="hint">Sahip olduğun parçaları seç; öneri bunlarla eşleşsin.</p>
+    <p class="hint">Sahip olduğun parçaları seç; öneri bunlarla eşleşsin. Seçimin bu cihazda saklanır.</p>
     <div class="choices">
       <label v-for="[key, label] in items" :key="key" class="choice">
         <input v-model="selected" type="checkbox" :value="key" />

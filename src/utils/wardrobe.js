@@ -35,6 +35,6 @@ export function matchWardrobe(weather) {
 }
 
 export function buildWardrobeWarning(match) {
-  if (!match.missing.length) return 'Gardrobunuzdaki uygun parçalar öneriye dahil edildi.'
-  return `Gardrobunuzda eksik olan parçalar: ${match.missing.join(', ')}.`
+  if (!match.missing.length) return 'Gardırobunuzdaki uygun parçalar öneriye dahil edildi.'
+  return `Gardırobunuzda eksik olan parçalar: ${match.missing.join(', ')}.`
 }

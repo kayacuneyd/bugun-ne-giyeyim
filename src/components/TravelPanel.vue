@@ -12,14 +12,27 @@ const props = defineProps({
 })
 const emit = defineEmits(['active-hour'])
 
-const hours = computed(() => props.weather?.hourly?.slice(0, 12) || [])
+const allHours = computed(() => props.weather?.hourly || [])
+const selectedTime = computed(() => props.activeHour?.time || props.weather?.plannedTime)
+const hours = computed(() => {
+  if (!allHours.value.length) return []
+  const anchorIndex = selectedTime.value
+    ? allHours.value.findIndex(hour => hour.time === selectedTime.value)
+    : allHours.value.reduce((closest, hour, index) => {
+      const distance = Math.abs(new Date(hour.time).getTime() - Date.now())
+      return distance < closest.distance ? { index, distance } : closest
+    }, { index: 0, distance: Infinity }).index
+  const anchor = anchorIndex >= 0 ? anchorIndex : 0
+  const start = Math.max(0, Math.min(anchor - 5, allHours.value.length - 12))
+  return allHours.value.slice(start, start + 12)
+})
 const activeIndex = computed(() => {
-  if (!props.activeHour?.time) return 0
-  const index = hours.value.findIndex(hour => hour.time === props.activeHour.time)
+  if (!selectedTime.value) return 0
+  const index = hours.value.findIndex(hour => hour.time === selectedTime.value)
   return index >= 0 ? index : 0
 })
 
-const active = computed(() => props.activeHour || hours.value[0] || props.weather)
+const active = computed(() => props.activeHour || hours.value[activeIndex.value] || props.weather)
 const road = computed(() => getRoadWarning({
   temp: active.value.temp,
   feelsLike: active.value.feelsLike,
@@ -57,6 +70,8 @@ const hourLabel = time => time ? time.slice(11, 16) : 'Şimdi'
           type="button"
           class="timeline-stop"
           :class="{ active: index === activeIndex }"
+          :aria-label="`${hourLabel(hour.time)}: ${Math.round(hour.temp)} derece, ${hour.condition}`"
+          :aria-pressed="hour.time === active.time"
           @click="emit('active-hour', hour)"
         >
           <span class="timeline-time">{{ hourLabel(hour.time) }}</span>

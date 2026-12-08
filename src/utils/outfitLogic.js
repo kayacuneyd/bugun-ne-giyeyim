@@ -132,17 +132,27 @@ export function getOutfitSuggestion(weather) {
   const owned = new Set(wardrobe)
   outfit.wardrobeAlternatives = []
   if (effectiveTemp < 10) {
-    if (owned.has('kazak')) outfit.wardrobeAlternatives.push('Gardrobundan kazak ve pantolonla katman oluşturabilirsin.')
+    if (owned.has('kazak') && owned.has('pantolon')) {
+      outfit.wardrobeAlternatives.push('Gardırobundaki kazak ve pantolonla katman oluşturabilirsin.')
+    } else if (owned.has('kazak')) {
+      outfit.wardrobeAlternatives.push('Kazağını montunun altına iç katman olarak giyebilirsin.')
+    } else if (owned.has('pantolon')) {
+      outfit.wardrobeAlternatives.push('Gardırobundaki pantolonu alt katmanda kullanabilirsin.')
+    }
     if (owned.has('mont')) outfit.wardrobeAlternatives.push('Montunu dış katman olarak kullanabilirsin.')
   } else if (effectiveTemp < 20) {
     if (owned.has('kazak')) outfit.wardrobeAlternatives.push('Kazak, bu serin havada rahat bir iç katman olabilir.')
     if (owned.has('hirka')) outfit.wardrobeAlternatives.push('Hırkanı ince ceket yerine kullanabilirsin.')
     if (owned.has('ceket')) outfit.wardrobeAlternatives.push('İnce ceketinle iç katmanı düzenleyebilirsin.')
   } else {
-    if (owned.has('tisort')) outfit.wardrobeAlternatives.push('Gardrobundaki tişörtü hafif bir alt parçayla rahatça kullanabilirsin.')
-    if (owned.has('gomlek')) outfit.wardrobeAlternatives.push('Gömleği hafif kumaş pantolonla tercih edebilirsin.')
+    if (owned.has('tisort')) outfit.wardrobeAlternatives.push('Gardırobundaki tişörtü hafif giyinmek için kullanabilirsin.')
+    if (owned.has('gomlek') && owned.has('pantolon')) {
+      outfit.wardrobeAlternatives.push('Gömleğini gardırobundaki pantolonla tamamlayabilirsin.')
+    } else if (owned.has('gomlek')) {
+      outfit.wardrobeAlternatives.push('Gömleğini hafif bir dış katman olarak kullanabilirsin.')
+    }
   }
-  if (isRaining && owned.has('semsiye')) outfit.wardrobeAlternatives.push('Şemsiye gardrobunda mevcut.')
+  if (isRaining && owned.has('semsiye')) outfit.wardrobeAlternatives.push('Şemsiye gardırobunda mevcut.')
   if (isRaining && owned.has('yagmurluk')) outfit.wardrobeAlternatives.push('Yağmurluğunu dış katman olarak kullanabilirsin.')
   if (isSnowing && owned.has('bot')) outfit.wardrobeAlternatives.push('Su geçirmez botun bu hava için uygun.')
 
