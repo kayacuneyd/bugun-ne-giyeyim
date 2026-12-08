@@ -1,15 +1,14 @@
 <script setup>
 import { computed, onMounted, ref, watch, nextTick } from 'vue'
-import { CloudSun, Route, Shirt, Bell, Palmtree, AlertTriangle, Info } from '@lucide/vue'
+import { CloudSun, Shirt, AlertTriangle, UserRound } from '@lucide/vue'
 import LocationInput from './components/LocationInput.vue'
 import WeatherCard from './components/WeatherCard.vue'
-import OutfitSuggestion from './components/OutfitSuggestion.vue'
-import WardrobePanel from './components/WardrobePanel.vue'
 import TravelPanel from './components/TravelPanel.vue'
 import DestinationPanel from './components/DestinationPanel.vue'
-import NewsletterPanel from './components/NewsletterPanel.vue'
+import ProfileModal from './components/ProfileModal.vue'
 import { useWeather } from './composables/useWeather'
 import { initPreline } from './preline'
+import { getWeatherAtTime } from './services/weather'
 
 const props = defineProps({
   initialLocation: {
@@ -20,22 +19,44 @@ const props = defineProps({
 
 const { weatherData, loading, error, fetchWeather } = useWeather()
 const showResult = ref(false)
-const wardrobe = ref([])
+const profile = ref(null)
+const profileOpen = ref(false)
+const activeHourly = ref(null)
+const planningTime = ref({ mode: 'now', dateTime: null })
 
 try {
-  const savedWardrobe = JSON.parse(localStorage.getItem('wardrobe') || '[]')
-  wardrobe.value = Array.isArray(savedWardrobe) ? savedWardrobe : []
+  const savedProfile = JSON.parse(localStorage.getItem('personalProfile') || 'null')
+  if (savedProfile && savedProfile.name) profile.value = savedProfile
 } catch {
-  wardrobe.value = []
+  profile.value = null
 }
 
 const geolocationSupported = typeof navigator !== 'undefined' && 'geolocation' in navigator
 
-const handleLocationSubmit = async (location) => {
+const handleLocationSubmit = async (payload) => {
   showResult.value = false
-  await fetchWeather(location)
+  if (payload && typeof payload === 'object' && payload.city) {
+    planningTime.value = payload.plan || { mode: 'now', dateTime: null }
+    await fetchWeather(payload.city)
+  } else {
+    planningTime.value = { mode: 'now', dateTime: null }
+    await fetchWeather(payload)
+  }
   showResult.value = Boolean(weatherData.value)
 }
+
+const plannedWeather = computed(() => getWeatherAtTime(weatherData.value, planningTime.value))
+
+const planningLabel = computed(() => {
+  if (planningTime.value.mode === 'afternoon') return 'Bu öğleden sonra'
+  if (planningTime.value.mode === 'evening') return 'Bu akşam'
+  if (planningTime.value.mode === 'tomorrow-morning') return 'Yarın sabah'
+  if (planningTime.value.mode === 'custom' && planningTime.value.dateTime) {
+    return new Intl.DateTimeFormat('tr-TR', { weekday: 'short', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+      .format(new Date(planningTime.value.dateTime))
+  }
+  return 'Şimdi'
+})
 
 const handleUseLocation = () => {
   if (!geolocationSupported) {
@@ -71,9 +92,10 @@ const tryAutoLocation = () => {
   )
 }
 
-const updateWardrobe = (items) => {
-  wardrobe.value = items
-  localStorage.setItem('wardrobe', JSON.stringify(items))
+const saveProfile = payload => {
+  profile.value = payload
+  localStorage.setItem('personalProfile', JSON.stringify(payload))
+  profileOpen.value = false
 }
 
 const todayLabel = computed(() => new Intl.DateTimeFormat('tr-TR', {
@@ -102,7 +124,13 @@ onMounted(() => {
         <span class="brand-mark"><CloudSun :size="21" /></span>
         <span>Bugün Ne Giyeyim?</span>
       </a>
-      <p class="date-label">{{ todayLabel }}</p>
+      <div class="header-actions">
+        <p class="date-label">{{ todayLabel }}</p>
+        <button type="button" class="profile-button" @click="profileOpen = true">
+          <UserRound :size="16" />
+          <span class="profile-name">{{ profile?.name || 'Kişiselleştir' }}</span>
+        </button>
+      </div>
     </header>
 
     <main class="page">
@@ -111,7 +139,14 @@ onMounted(() => {
           <p class="eyebrow">Günlük hazırlık</p>
           <h1>Hava durumuna göre ne giyeceksin?</h1>
         </div>
-        <LocationInput @submit="handleLocationSubmit" @use-location="handleUseLocation" :loading="loading" />
+        <LocationInput
+          @submit="handleLocationSubmit"
+          @use-location="handleUseLocation"
+          @profile-save="saveProfile"
+          :loading="loading"
+          :profile="profile"
+          :city-hint="weatherData?.city || ''"
+        />
       </section>
 
       <div v-if="error" class="error-message" role="alert">
@@ -122,18 +157,14 @@ onMounted(() => {
       <transition name="panel">
         <div v-if="showResult && weatherData" class="dashboard">
           <section class="weather-column" aria-label="Hava durumu">
-            <WeatherCard :weather="weatherData" />
-            <TravelPanel :weather="weatherData" />
-            <DestinationPanel />
+            <WeatherCard :weather="plannedWeather" :profile="profile" :active-hour="activeHourly" @active-hour="activeHourly = $event" @open-profile="profileOpen = true" />
           </section>
-
-          <aside class="outfit-column" aria-label="Kıyafet önerisi">
-            <OutfitSuggestion :weather="weatherData" :wardrobe="wardrobe" />
-            <WardrobePanel :model-value="wardrobe" @update:model-value="updateWardrobe" />
-            <NewsletterPanel />
+          <aside class="outfit-column" aria-label="Saatlik yol koşulu">
+            <TravelPanel :weather="plannedWeather" :active-hour="activeHourly" @active-hour="activeHourly = $event" />
           </aside>
         </div>
       </transition>
+      <DestinationPanel v-if="showResult && weatherData" :weather="plannedWeather" />
 
       <section v-if="!showResult && !loading" class="empty-state">
         <span class="empty-icon"><Shirt :size="28" /></span>
@@ -146,6 +177,12 @@ onMounted(() => {
       <span>Hava verisi: Open-Meteo</span>
       <span>Öneriler genel bilgilendirmedir.</span>
     </footer>
+    <ProfileModal
+      :open="profileOpen"
+      :city="profile?.city || weatherData?.city || ''"
+      @close="profileOpen = false"
+      @save="saveProfile"
+    />
   </div>
 </template>
 
@@ -193,6 +230,39 @@ onMounted(() => {
   text-transform: capitalize;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.profile-button {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #dfe5e2;
+  border-radius: 999px;
+  background: white;
+  color: #68766f;
+  padding: 0 11px;
+  cursor: pointer;
+  font-size: 0.78rem;
+}
+
+@media (max-width: 640px) {
+  .profile-name {
+    display: none;
+  }
+
+  .profile-button {
+    width: 38px;
+    min-width: 38px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
 .page {
   max-width: 1180px;
   margin: 0 auto;
@@ -230,7 +300,7 @@ h1 {
   display: grid;
   grid-template-columns: minmax(0, 1.18fr) minmax(320px, 0.82fr);
   gap: 20px;
-  align-items: start;
+  align-items: stretch;
   animation: dashboard-in 520ms cubic-bezier(.2,.8,.2,1) both;
 }
 

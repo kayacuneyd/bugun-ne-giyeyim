@@ -7,6 +7,42 @@ export function clearWeatherCache() {
   weatherCache.clear()
 }
 
+export function getWeatherAtTime(weather, plan) {
+  if (!plan || plan.mode === 'now') return weather
+  let target
+  if (plan.mode === 'custom' && plan.dateTime) {
+    target = new Date(plan.dateTime)
+  } else {
+    const now = new Date()
+    if (plan.mode === 'afternoon') target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 15, 0)
+    if (plan.mode === 'evening') target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 18, 30)
+    if (plan.mode === 'tomorrow-morning') target = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9, 0)
+  }
+  if (!target || Number.isNaN(target.getTime()) || !weather?.hourly?.length) return weather
+
+  const targetTime = target.getTime()
+  const snapshot = weather.hourly.reduce((closest, hour) => {
+    const hourTime = new Date(hour.time).getTime()
+    if (!Number.isFinite(hourTime)) return closest
+    if (!closest) return { hour, distance: Math.abs(hourTime - targetTime) }
+    const distance = Math.abs(hourTime - targetTime)
+    return distance < closest.distance ? { hour, distance } : closest
+  }, null)?.hour
+
+  if (!snapshot) return weather
+  const condition = snapshot.condition || weather.description
+  return {
+    ...weather,
+    temp: Number.isFinite(snapshot.temp) ? snapshot.temp : weather.temp,
+    feelsLike: Number.isFinite(snapshot.temp) ? snapshot.temp : weather.feelsLike,
+    precipitationProbability: snapshot.precipitationProbability ?? weather.precipitationProbability,
+    isRaining: /yağmur|çiseleme|fırtına/i.test(condition),
+    isSnowing: /kar/i.test(condition),
+    description: condition,
+    plannedTime: snapshot.time
+  }
+}
+
 export function weatherCondition(code) {
   if ([0, 1].includes(code)) return { condition: 'Clear', description: 'Açık' }
   if ([2, 3].includes(code)) return { condition: 'Clouds', description: 'Bulutlu' }
@@ -59,7 +95,7 @@ export async function fetchWeatherData(location, fetchImpl = fetch) {
   url.searchParams.set('latitude', String(latitude))
   url.searchParams.set('longitude', String(longitude))
   url.searchParams.set('current', 'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,rain,snowfall,uv_index')
-  url.searchParams.set('hourly', 'temperature_2m,precipitation_probability,weather_code')
+  url.searchParams.set('hourly', 'temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,precipitation_probability,weather_code,uv_index')
   url.searchParams.set('daily', 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max')
   url.searchParams.set('forecast_days', '7')
   url.searchParams.set('timezone', 'auto')
@@ -70,6 +106,10 @@ export async function fetchWeatherData(location, fetchImpl = fetch) {
   const hourly = forecast.hourly?.time?.map((time, index) => ({
     time,
     temp: forecast.hourly.temperature_2m?.[index],
+    feelsLike: forecast.hourly.apparent_temperature?.[index] ?? forecast.hourly.temperature_2m?.[index],
+    humidity: forecast.hourly.relative_humidity_2m?.[index] ?? null,
+    windSpeed: forecast.hourly.wind_speed_10m?.[index] ?? null,
+    uvIndex: forecast.hourly.uv_index?.[index] ?? null,
     precipitationProbability: forecast.hourly.precipitation_probability?.[index] ?? 0,
     condition: weatherCondition(forecast.hourly.weather_code?.[index]).description
   })) ?? []

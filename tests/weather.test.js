@@ -1,12 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { getOutfitSuggestion } from '../src/utils/outfitLogic.js'
-import { clearWeatherCache, fetchWeatherData, weatherCondition } from '../src/services/weather.js'
+import { clearWeatherCache, fetchWeatherData, getWeatherAtTime, weatherCondition } from '../src/services/weather.js'
 import { matchWardrobe, buildWardrobeWarning } from '../src/utils/wardrobe.js'
 import { getRoadWarning } from '../src/utils/travelSafety.js'
 import { getTurkeyDestinationSuggestion } from '../src/utils/travelDestinations.js'
 import { addRecentCity, removeRecentCity, clearRecentCities } from '../src/utils/recentCities.js'
 import { createNotificationPreference } from '../src/utils/notificationPreference.js'
+import { resolveOutfit } from '../src/utils/outfitResolver.js'
+import { ref } from 'vue'
+import { useOutfitResolver } from '../src/composables/useOutfitResolver.js'
 
 const response = body => ({ ok: true, json: async () => body })
 
@@ -87,6 +90,58 @@ test('city search returns hourly and daily forecast data', async () => {
   assert.equal(data.uvIndex, 4)
 })
 
+test('planned time uses the closest hourly weather snapshot', () => {
+  const weather = {
+    temp: 20,
+    feelsLike: 21,
+    precipitationProbability: 10,
+    hourly: [
+      { time: '2026-12-07T17:00', temp: 18, precipitationProbability: 30, condition: 'Açık' },
+      { time: '2026-12-07T19:00', temp: 14, precipitationProbability: 70, condition: 'Yağmurlu' }
+    ]
+  }
+  const planned = getWeatherAtTime(weather, { mode: 'evening', dateTime: null })
+  assert.equal(planned.temp, 14)
+  assert.equal(planned.precipitationProbability, 70)
+  assert.equal(planned.isRaining, true)
+})
+
+test('outfit resolver changes full-body layers consistently', () => {
+  const cold = resolveOutfit({ temp: 2, feelsLike: 0, precipitationProbability: 20 })
+  const mild = resolveOutfit({ temp: 20, feelsLike: 19, precipitationProbability: 10 })
+  const beach = resolveOutfit({ temp: 31, feelsLike: 33, precipitationProbability: 5 }, 'beach')
+  assert.equal(cold.level, 'cold')
+  assert.equal(cold.footwear, 'Kışlık bot')
+  assert.equal(mild.level, 'mild')
+  assert.equal(mild.bottom, 'Hafif pantolon')
+  assert.equal(beach.level, 'hot')
+  assert.equal(beach.bottom, 'Mayo / bikini')
+  assert.ok(beach.accessories.includes('Güneş gözlüğü'))
+})
+
+test('transparent outfit resolver selects gender-specific PNG assets', () => {
+  const weather = ref({ feelsLike: 2, precipitationProbability: 20 })
+  const options = ref({ gender: 'female', beachMode: false })
+  const outfit = useOutfitResolver(weather, options)
+  assert.equal(outfit.value.key, 'freezing')
+  assert.equal(outfit.value.image, '/bugun-ne-giyeyim/outfits/transparent/freezing-female.png')
+  weather.value = { feelsLike: 34, precipitationProbability: 0 }
+  assert.equal(outfit.value.key, 'beach')
+  assert.equal(outfit.value.image, '/bugun-ne-giyeyim/outfits/transparent/beach-female.png')
+})
+
+test('activity choices adapt outfit without changing weather rules', () => {
+  const work = resolveOutfit({ temp: 29, feelsLike: 30, precipitationProbability: 10 }, 'city', 'work')
+  const sport = resolveOutfit({ temp: 8, feelsLike: 7, precipitationProbability: 20 }, 'city', 'sport')
+  assert.equal(work.top, 'İnce gömlek')
+  assert.equal(work.bottom, 'Kumaş pantolon')
+  assert.match(sport.top, /Termal|spor/i)
+  assert.equal(sport.footwear, 'Spor ayakkabı')
+  assert.equal(sport.topLayer, 'sport-shirt')
+  assert.equal(sport.bottomLayer, 'running-pants')
+  assert.equal(sport.footwearLayer, 'running-shoes')
+})
+
 test('high UV and high rain probability add practical precautions', () => {
   const outfit = getOutfitSuggestion({ temp: 28, feelsLike: 31, isRaining: false, isSnowing: false, windSpeed: 8, uvIndex: 8, precipitationProbability: 70 })
   assert.ok(outfit.items.some(item => item.text.includes('Güneş')))
@@ -125,8 +180,10 @@ test('road warnings reflect hazardous weather without overstating facts', () => 
 test('Turkey destination suggestions distinguish winter and summer trips', () => {
   const winter = getTurkeyDestinationSuggestion('Erzurum', 'winter')
   const summer = getTurkeyDestinationSuggestion('Antalya', 'summer')
+  const autumn = getTurkeyDestinationSuggestion('Kapadokya', 'autumn')
   assert.ok(winter.activities.includes('Kayak'))
   assert.equal(summer.activities.includes('Deniz'), true)
+  assert.ok(autumn.activities.includes('Sonbahar manzarası'))
 })
 
 test('notification preference stores explicit consent and unsubscribe state', () => {

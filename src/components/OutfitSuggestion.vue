@@ -6,6 +6,10 @@ import { matchWardrobe, buildWardrobeWarning } from '../utils/wardrobe'
 
 const props = defineProps({
   weather: Object,
+  planLabel: {
+    type: String,
+    default: 'Şimdi'
+  },
   wardrobe: {
     type: Array,
     default: () => []
@@ -25,7 +29,7 @@ const wardrobeMatch = computed(() => matchWardrobe({ ...props.weather, wardrobe:
     <header class="outfit-header">
       <span class="header-icon"><Shirt :size="18" /></span>
       <div>
-        <p class="kicker">Bugün için öneri</p>
+        <p class="kicker">{{ planLabel }} için öneri</p>
         <h2 class="outfit-title">Kıyafet önerisi</h2>
       </div>
     </header>
